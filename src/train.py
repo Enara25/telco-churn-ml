@@ -43,6 +43,24 @@ baseline = {
                                ("clf", RandomForestClassifier(random_state=RANDOM_STATE))]),
 }
 
+# Setting 2: tuned models with class-imbalance handling, optimised for F1 on the churn class
+tuned_specs = {
+    "KNN": (Pipeline([("prep", preprocessor()), ("smote", SMOTE(random_state=RANDOM_STATE)),
+                      ("clf", KNeighborsClassifier())]),
+            {"clf__n_neighbors": [5, 11, 21, 31, 51, 71, 101], "clf__weights": ["uniform", "distance"],
+             "clf__p": [1, 2]}),
+    "Logistic Regression": (Pipeline([("prep", preprocessor()),
+                                      ("clf", LogisticRegression(max_iter=2000, class_weight="balanced",
+                                                                 solver="liblinear"))]),
+                            {"clf__C": [0.01, 0.03, 0.1, 0.3, 1, 3, 10], "clf__penalty": ["l1", "l2"]}),
+    "Random Forest": (Pipeline([("prep", preprocessor(scale=False)),
+                                ("clf", RandomForestClassifier(random_state=RANDOM_STATE, class_weight="balanced",
+                                                               n_jobs=-1))]),
+                      {"clf__n_estimators": [200, 400], "clf__max_depth": [6, 10, None],
+                       "clf__min_samples_leaf": [1, 5, 10], "clf__max_features": ["sqrt", 0.3]}),
+}
+
+
 def evaluate(model, name, setting):
     proba = model.predict_proba(X_test)[:, 1]
     pred = (proba >= 0.5).astype(int)
@@ -52,10 +70,23 @@ def evaluate(model, name, setting):
             "ROC-AUC": roc_auc_score(y_test, proba), "PR-AUC": average_precision_score(y_test, proba)}
 
 
-rows = []
+rows, fitted, best_params, cv_scores = [], {}, {}, {}
 for name, model in baseline.items():
+    cv_scores[f"{name} (baseline)"] = cross_val_score(model, X_train, y_train, cv=cv, scoring="f1").mean()
     model.fit(X_train, y_train)
     rows.append(evaluate(model, name, "Baseline"))
 
+for name, (pipe, grid) in tuned_specs.items():
+    search = GridSearchCV(pipe, grid, scoring="f1", cv=cv, n_jobs=-1)
+    search.fit(X_train, y_train)
+    best_params[name] = {k.replace("clf__", ""): v for k, v in search.best_params_.items()}
+    cv_scores[f"{name} (tuned)"] = search.best_score_
+    fitted[name] = search.best_estimator_
+    rows.append(evaluate(search.best_estimator_, name, "Tuned"))
+    print(f"{name}: best params {best_params[name]}, CV F1 = {search.best_score_:.4f}")
+
 results = pd.DataFrame(rows).round(4)
-print("\nBaseline test-set results:\n", results.to_string(index=False))
+print("\nTest-set results:\n", results.to_string(index=False))
+print("\nMean 5-fold CV F1:", {k: round(v, 4) for k, v in cv_scores.items()})
+results.to_csv("results/test_results.csv", index=False)
+json.dump({"best_params": best_params, "cv_f1": {k: float(v) for k, v in cv_scores.items()}}, open("results/tuning.json", "w"), indent=2, default=str)
