@@ -90,3 +90,22 @@ print("\nTest-set results:\n", results.to_string(index=False))
 print("\nMean 5-fold CV F1:", {k: round(v, 4) for k, v in cv_scores.items()})
 results.to_csv("results/test_results.csv", index=False)
 json.dump({"best_params": best_params, "cv_f1": {k: float(v) for k, v in cv_scores.items()}}, open("results/tuning.json", "w"), indent=2, default=str)
+
+# Confusion matrices for tuned models
+fig, axes = plt.subplots(1, 3, figsize=(15, 4))
+for ax, (name, model) in zip(axes, fitted.items()):
+    cm = confusion_matrix(y_test, model.predict(X_test))
+    sns.heatmap(cm, annot=True, fmt="d", cmap="Blues", cbar=False, ax=ax,
+                xticklabels=["No churn", "Churn"], yticklabels=["No churn", "Churn"])
+    ax.set(title=f"{name} (tuned)", xlabel="Predicted", ylabel="Actual")
+    print(f"{name} confusion matrix: {cm.tolist()}")
+plt.tight_layout(); plt.savefig("figures/07_confusion_matrices.png", dpi=150); plt.close()
+
+# ROC and precision-recall curves for tuned models
+fig, axes = plt.subplots(1, 2, figsize=(13, 5))
+for name, model in fitted.items():
+    RocCurveDisplay.from_estimator(model, X_test, y_test, name=name, ax=axes[0])
+    PrecisionRecallDisplay.from_estimator(model, X_test, y_test, name=name, ax=axes[1])
+axes[0].plot([0, 1], [0, 1], "k--", lw=1); axes[0].set_title("ROC curves (tuned)")
+axes[1].axhline(y_test.mean(), color="k", ls="--", lw=1); axes[1].set_title("Precision-recall curves (tuned)")
+plt.tight_layout(); plt.savefig("figures/08_roc_pr_curves.png", dpi=150); plt.close()
