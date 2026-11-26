@@ -109,3 +109,25 @@ for name, model in fitted.items():
 axes[0].plot([0, 1], [0, 1], "k--", lw=1); axes[0].set_title("ROC curves (tuned)")
 axes[1].axhline(y_test.mean(), color="k", ls="--", lw=1); axes[1].set_title("Precision-recall curves (tuned)")
 plt.tight_layout(); plt.savefig("figures/08_roc_pr_curves.png", dpi=150); plt.close()
+
+# Baseline vs tuned F1/recall comparison
+melt = results.melt(id_vars=["Model", "Setting"], value_vars=["Recall", "F1", "ROC-AUC"])
+g = sns.catplot(data=melt, x="Model", y="value", hue="Setting", col="variable", kind="bar", height=4)
+g.set_axis_labels("", "Score"); g.set_titles("{col_name}")
+plt.savefig("figures/09_baseline_vs_tuned.png", dpi=150); plt.close()
+
+# Feature importance (Random Forest) and coefficients (Logistic Regression)
+feat_names = fitted["Random Forest"].named_steps["prep"].get_feature_names_out()
+imp = pd.Series(fitted["Random Forest"].named_steps["clf"].feature_importances_,
+                index=[f.split("__")[1] for f in feat_names]).sort_values(ascending=False).head(15)
+lr_names = fitted["Logistic Regression"].named_steps["prep"].get_feature_names_out()
+coef = pd.Series(fitted["Logistic Regression"].named_steps["clf"].coef_[0],
+                 index=[f.split("__")[1] for f in lr_names])
+coef = coef.reindex(coef.abs().sort_values(ascending=False).index).head(15)
+fig, axes = plt.subplots(1, 2, figsize=(15, 6))
+sns.barplot(x=imp.values, y=imp.index, ax=axes[0], color="#66c2a5"); axes[0].set(title="Random Forest feature importance", ylabel="")
+sns.barplot(x=coef.values, y=coef.index, ax=axes[1], palette=["#fc8d62" if v > 0 else "#8da0cb" for v in coef.values])
+axes[1].set(title="Logistic Regression coefficients (+ = more churn)", ylabel="")
+plt.tight_layout(); plt.savefig("figures/10_feature_importance.png", dpi=150); plt.close()
+print("\nTop RF importances:\n", imp.round(4).head(10))
+print("\nTop LR coefficients:\n", coef.round(3).head(10))
