@@ -25,3 +25,27 @@ def clean(df):
     df = df.replace({"No internet service": "No", "No phone service": "No"})
     return df
 
+
+def engineer_features(df):
+    df = df.copy()
+    df["NumServices"] = (df[SERVICE_COLS] == "Yes").sum(axis=1) + (df["InternetService"] != "No").astype(int)
+    df["AvgMonthlySpend"] = np.where(df["tenure"] > 0, df["TotalCharges"] / df["tenure"], df["MonthlyCharges"])
+    df["ChargeIncrease"] = df["MonthlyCharges"] - df["AvgMonthlySpend"]  # recent price rise vs. historical average
+    df["TenureGroup"] = pd.cut(df["tenure"], bins=[-1, 12, 24, 48, 72],
+                               labels=["0-12", "13-24", "25-48", "49-72"]).astype(str)
+    df["HasFamily"] = ((df["Partner"] == "Yes") | (df["Dependents"] == "Yes")).map({True: "Yes", False: "No"})
+    df["AutoPay"] = df["PaymentMethod"].str.contains("automatic").map({True: "Yes", False: "No"})
+    return df
+
+
+def get_feature_lists(df):
+    numeric = ["tenure", "MonthlyCharges", "TotalCharges", "NumServices", "AvgMonthlySpend", "ChargeIncrease"]
+    categorical = [c for c in df.columns if c not in numeric + ["Churn"]]
+    return numeric, categorical
+
+
+def load_dataset():
+    df = engineer_features(clean(load_raw()))
+    X, y = df.drop(columns="Churn"), df["Churn"]
+    numeric, categorical = get_feature_lists(df)
+    return X, y, numeric, categorical
