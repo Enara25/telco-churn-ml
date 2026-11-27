@@ -18,3 +18,15 @@ pip install -r requirements.txt
 PYTHONPATH=src python src/eda.py
 PYTHONPATH=src python src/train.py
 ```
+
+## Results (test set, 1,409 customers)
+| Model | Setting | Recall | F1 | ROC-AUC |
+|---|---|---|---|---|
+| KNN | Baseline | 0.532 | 0.552 | 0.779 |
+| Logistic Regression | Baseline | 0.521 | 0.580 | 0.842 |
+| Random Forest | Baseline | 0.508 | 0.557 | 0.827 |
+| KNN | Tuned (SMOTE) | 0.842 | 0.618 | 0.832 |
+| Logistic Regression | Tuned (balanced) | 0.802 | 0.630 | 0.839 |
+| Random Forest | Tuned (balanced) | 0.778 | **0.639** | **0.844** |
+
+Best model: tuned Random Forest. Full metrics in `results/test_results.csv`; fairness audit in `results/fairness.csv`.
