@@ -140,9 +140,11 @@ fair_rows = []
 for attr in ["gender", "SeniorCitizen"]:
     for grp in X_test[attr].unique():
         m = (X_test[attr] == grp).values
+        tn, fp, fn, tp = confusion_matrix(y_test[m], pred[m]).ravel()
         fair_rows.append({"Attribute": attr, "Group": grp, "n": int(m.sum()),
                           "Actual churn rate": y_test[m].mean(), "Predicted churn rate": pred[m].mean(),
-                          "Recall": recall_score(y_test[m], pred[m]), "Precision": precision_score(y_test[m], pred[m])})
+                          "Recall": recall_score(y_test[m], pred[m]), "Precision": precision_score(y_test[m], pred[m]),
+                          "False alarm rate (FPR)": fp / (fp + tn), "Missed churner rate (FNR)": fn / (fn + tp)})
 fair = pd.DataFrame(fair_rows).round(3)
 print(fair.to_string(index=False))
 fair.to_csv("results/fairness.csv", index=False)
