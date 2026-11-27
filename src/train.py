@@ -131,3 +131,18 @@ axes[1].set(title="Logistic Regression coefficients (+ = more churn)", ylabel=""
 plt.tight_layout(); plt.savefig("figures/10_feature_importance.png", dpi=150); plt.close()
 print("\nTop RF importances:\n", imp.round(4).head(10))
 print("\nTop LR coefficients:\n", coef.round(3).head(10))
+
+# Fairness check: recall and positive-prediction rate by sensitive group (best model by F1)
+best_name = results[results.Setting == "Tuned"].sort_values("F1", ascending=False).iloc[0]["Model"]
+pred = fitted[best_name].predict(X_test)
+print(f"\nFairness audit for {best_name}:")
+fair_rows = []
+for attr in ["gender", "SeniorCitizen"]:
+    for grp in X_test[attr].unique():
+        m = (X_test[attr] == grp).values
+        fair_rows.append({"Attribute": attr, "Group": grp, "n": int(m.sum()),
+                          "Actual churn rate": y_test[m].mean(), "Predicted churn rate": pred[m].mean(),
+                          "Recall": recall_score(y_test[m], pred[m]), "Precision": precision_score(y_test[m], pred[m])})
+fair = pd.DataFrame(fair_rows).round(3)
+print(fair.to_string(index=False))
+fair.to_csv("results/fairness.csv", index=False)
